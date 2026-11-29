@@ -45,3 +45,7 @@ Solid 2.0 is the current stable release. It is **not** Solid 1.x with a new vers
 The app lives at `apps/christ-cakes` in the Vantol Bennett monorepo. The original 2021 page is preserved at [titan-65/bug-free-octo-meme](https://github.com/titan-65/bug-free-octo-meme). The rebuild keeps the name and the occasion; everything under the hood is new.
 
 Each step ends with the files it touched, so you can read the finished app beside the lesson. Start with step one and keep the dev server open.
+
+## When you are ready for more
+
+The **[advanced series](/learn/solidjs-advanced)** builds the baker's side of the same app: route data, projections, async holds, optimistic actions, diagnostics, and the server boundary. It assumes you can already explain signals, stores, and `<Loading>`.
