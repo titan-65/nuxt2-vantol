@@ -119,8 +119,8 @@ export default function Home() {
           <p class="eyebrow">Our story</p>
           <h2>It started with one cake and a full table.</h2>
           <p>
-            In 2015, Naomi baked a cake for a family dinner. It was not a business plan. It was
-            a way to say thank you. The table went quiet, then it went back for seconds.
+            In 2015, Naomi baked a cake for a family dinner. It was not a business plan. It was a
+            way to say thank you. The table went quiet, then it went back for seconds.
           </p>
           <p>
             Christ Cakes grew from that table: a home bakery for people who want something honest,

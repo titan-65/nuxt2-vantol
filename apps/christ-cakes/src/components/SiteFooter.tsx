@@ -18,6 +18,7 @@ export function SiteFooter() {
           <a href="/menu">The menu</a>
           <a href="/about">Our story</a>
           <a href="/order">Start an order</a>
+          <a href="/orders">Baker’s board (demo)</a>
           <a href="https://github.com/titan-65/bug-free-octo-meme" target="_blank" rel="noreferrer">
             Original project
           </a>

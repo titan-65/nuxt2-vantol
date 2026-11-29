@@ -70,9 +70,9 @@ export default function About() {
           <p class="eyebrow">The baker</p>
           <h2>Naomi Clarke</h2>
           <p>
-            Naomi started baking the way a lot of good things start: someone needed a cake, and
-            she said yes. The first order was a birthday. The second was a christening. The third
-            was a neighbour who had heard about the first two.
+            Naomi started baking the way a lot of good things start: someone needed a cake, and she
+            said yes. The first order was a birthday. The second was a christening. The third was a
+            neighbour who had heard about the first two.
           </p>
           <p>
             Ten years later, the philosophy has not changed. Bake it properly. Write the name
