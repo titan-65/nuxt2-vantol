@@ -43,7 +43,7 @@ export default defineNuxtConfig({
     position: "bottom-left",
     persona: {
       name: "Nox",
-      avatar: "/eve.png",
+      avatar: "/nox-dot.svg",
       title: "Portfolio & Developer Assistant",
       greeting:
         "Hi! I am Nox, Vantol's assistant. Ask me anything about projects, articles, tutorials, or site navigation!",
@@ -128,6 +128,9 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    // Agent folders are read from Nitro server assets, so instructions ship
+    // with the server bundle instead of relying on the source tree at runtime.
+    serverAssets: [{ baseName: "agents", dir: "./server/agents" }],
     prerender: {
       routes: ["/"],
       crawlLinks: true,

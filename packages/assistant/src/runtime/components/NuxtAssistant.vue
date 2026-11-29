@@ -7,13 +7,13 @@
       class="nuxt-assistant-launcher"
       :class="positionClass"
       @click="openAssistant"
-      aria-label="Open Nox Assistant"
+      :aria-label="`Open ${personaName} Assistant`"
     >
       <span class="launcher-avatar-wrap">
-        <img :src="avatarUrl" alt="Nox" class="launcher-avatar" @error="handleAvatarError" />
+        <img :src="avatarUrl" :alt="personaName" class="launcher-avatar" @error="handleAvatarError" />
         <span class="online-dot"></span>
       </span>
-      <span class="launcher-label font-medium text-sm text-zinc-100 hidden sm:inline">Nox AI</span>
+      <span class="launcher-label font-medium text-sm text-zinc-100 hidden sm:inline">{{ personaName }} AI</span>
       <span
         class="shortcut-pill text-xs font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700"
         >⌘K</span
@@ -31,7 +31,7 @@
             <div class="relative">
               <img
                 :src="avatarUrl"
-                alt="Nox"
+                :alt="personaName"
                 class="w-8 h-8 rounded-full border border-emerald-500/50 object-cover"
                 @error="handleAvatarError"
               />
@@ -41,13 +41,13 @@
             </div>
             <div>
               <div class="flex items-center space-x-2">
-                <h3 class="text-sm font-semibold text-zinc-100 tracking-wide">Nox Assistant</h3>
+                <h3 class="text-sm font-semibold text-zinc-100 tracking-wide">{{ personaName }}</h3>
                 <span
                   class="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                   >Nuxt 4</span
                 >
               </div>
-              <p class="text-xs text-zinc-400">Portfolio & Technical Guide</p>
+              <p class="text-xs text-zinc-400">{{ personaTitle }}</p>
             </div>
           </div>
 
@@ -97,7 +97,7 @@
             <img
               v-if="msg.sender === 'assistant'"
               :src="avatarUrl"
-              alt="Nox"
+              :alt="personaName"
               class="w-6 h-6 rounded-full border border-emerald-500/30 object-cover mt-1 flex-shrink-0"
               @error="handleAvatarError"
             />
@@ -154,7 +154,7 @@
           <!-- Thinking Indicator -->
           <div v-if="isThinking" class="flex items-center space-x-2 text-zinc-400 text-xs pl-8">
             <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-            <span>Nox is thinking...</span>
+            <span>{{ personaName }} is thinking...</span>
           </div>
         </div>
 
@@ -165,7 +165,7 @@
               ref="inputRef"
               v-model="inputQuery"
               type="text"
-              placeholder="Ask Nox about projects, bio, or tutorials..."
+              :placeholder="`Ask ${personaName} about projects, bio, or tutorials...`"
               class="flex-1 bg-zinc-900 text-zinc-100 text-sm px-3.5 py-2 rounded-xl border border-zinc-700/60 focus:outline-none focus:border-emerald-500/60 placeholder-zinc-500"
               :disabled="isThinking"
             />
@@ -198,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, onMounted } from "vue";
+import { computed, ref, watch, nextTick, onMounted } from "vue";
 import { useNuxtAssistant } from "../composables/useNuxtAssistant";
 import type { AssistantAction } from "../utils/engine";
 
@@ -208,12 +208,27 @@ const { isOpen, isThinking, messages, openAssistant, closeAssistant, sendMessage
 const inputQuery = ref("");
 const inputRef = ref<HTMLInputElement | null>(null);
 const chatContainer = ref<HTMLElement | null>(null);
-const avatarUrl = ref("/eve.png");
+interface AssistantPersonaConfig {
+  name?: string;
+  avatar?: string;
+  title?: string;
+  greeting?: string;
+}
+
 const runtimeConfig = useRuntimeConfig();
+const persona = computed<AssistantPersonaConfig>(() => {
+  const assistant = runtimeConfig.public.assistant as
+    | { persona?: AssistantPersonaConfig }
+    | undefined;
+  return assistant?.persona ?? {};
+});
+const personaName = computed(() => persona.value.name || "Nox");
+const personaTitle = computed(() => persona.value.title || "Portfolio & Developer Assistant");
+const avatarUrl = ref(persona.value.avatar || "/eve.png");
 const positionClass = ref((runtimeConfig.public.assistant?.position as string) || "bottom-right");
 
 function handleAvatarError() {
-  avatarUrl.value = "https://ui-avatars.com/api/?name=Nox+AI&background=059669&color=fff";
+  avatarUrl.value = `https://ui-avatars.com/api/?name=${encodeURIComponent(personaName.value)}+AI&background=059669&color=fff`;
 }
 
 function formatMessage(text: string): string {

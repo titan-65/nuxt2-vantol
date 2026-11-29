@@ -1,319 +1,336 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from "vue";
-import {
-  Send,
-  Bot,
-  User,
-  Sparkles,
-  Terminal,
-  Code2,
-  Cpu,
-  FileText,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Loader2,
-} from "lucide-vue-next";
+import { computed, nextTick, ref, watch } from "vue";
+import { ArrowRight, ChevronRight, CornerDownRight, Send, Sparkles, Wrench } from "lucide-vue-next";
+import type { AgentChatResponse, AgentDetailResponse, AgentRunMetadata } from "#shared/types/agent";
 
-interface ToolCall {
-  tool: string;
-  args: any;
-  result: any;
-}
-
-interface Message {
+interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  metadata?: {
-    framework?: string;
-    model?: string;
-    activeSkill?: string | null;
-    toolCalls?: ToolCall[];
-    subagentLogs?: string[];
-    timestamp?: string;
-  };
+  metadata?: AgentRunMetadata;
 }
 
-const props = defineProps<{
-  initialPrompt?: string;
-}>();
-
-const messages = ref<Message[]>([
+const props = withDefaults(
+  defineProps<{
+    agentId?: string;
+    agent?: AgentDetailResponse["agent"] | null;
+  }>(),
   {
-    id: "1",
-    role: "assistant",
-    content: `Hello! I am the **Eve AI Agent** powering [vantolbennett.com](/learn). 
-
-I run on Vercel's **Eve Framework** — a filesystem-first architecture for durable AI agents.
-
-How can I help you today? Ask me about Eve architecture, tutorial series, or search the site!`,
-    metadata: {
-      framework: "Vercel Eve",
-      model: "openai/gpt-5.4-mini",
-      timestamp: new Date().toISOString(),
-    },
+    agentId: "assistant",
+    agent: null,
   },
-]);
+);
 
+const messages = ref<ChatMessage[]>([]);
 const input = ref("");
 const isLoading = ref(false);
 const chatContainer = ref<HTMLElement | null>(null);
-const expandedTools = ref<Record<string, boolean>>({});
 
-const quickPrompts = [
-  "What is the Eve framework?",
-  "Show me step 1 of the Eve Core tutorial",
-  "Search for Null Agent blog posts",
-  "Run agent.ts code in the Sandbox",
-];
+const agentName = computed(() => props.agent?.name ?? "Nox");
+const agentRole = computed(() => props.agent?.role ?? "Portfolio & learning guide");
+const avatar = computed(() => props.agent?.avatar ?? { seed: "nox-portfolio", hue: 48 });
+const quickPrompts = computed(
+  () =>
+    props.agent?.quickPrompts ?? [
+      "What is the latest blog post?",
+      "Show me the Nuxt 4.6 tutorial series",
+      "Where is the guestbook?",
+    ],
+);
 
-function toggleTool(id: string) {
-  expandedTools.value[id] = !expandedTools.value[id];
+watch(
+  () => props.agent,
+  (agent) => {
+    if (!agent || messages.value.length > 0) return;
+    messages.value = [
+      {
+        id: "welcome",
+        role: "assistant",
+        content: `I'm **${agent.name}**, ${agent.role.toLowerCase()}. I search the site's essays, tutorials, and projects, then cite the path I used.\n\nAsk me for a page, a series, or a project. If the question belongs to another agent, I hand it off and show you the trail.`,
+      },
+    ];
+  },
+  { immediate: true },
+);
+
+function formatMessage(text: string): string {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  return escaped
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label: string, href: string) => {
+      if (!href.startsWith("/") && !href.startsWith("https://")) return match;
+      return `<a href="${href}" class="text-blue underline underline-offset-2">${label}</a>`;
+    })
+    .replace(
+      /^### (.+)$/gm,
+      '<span class="block text-sm font-semibold text-foreground mt-2 mb-1">$1</span>',
+    )
+    .replace(
+      /^## (.+)$/gm,
+      '<span class="block text-base font-semibold text-foreground mt-2 mb-1">$1</span>',
+    )
+    .replace(/^\s*[-*] (.+)$/gm, '<span class="block pl-3">• $1</span>')
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(
+      /`([^`]+)`/g,
+      '<code class="rounded bg-surface px-1 py-0.5 text-[11px] text-amber-300">$1</code>',
+    );
 }
 
 function scrollToBottom() {
   nextTick(() => {
-    if (chatContainer.value) {
-      chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
-    }
+    if (chatContainer.value) chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
   });
 }
 
 async function sendMessage(textToSend?: string) {
-  const text = textToSend || input.value.trim();
+  const text = (textToSend ?? input.value).trim();
   if (!text || isLoading.value) return;
 
-  const userMsg: Message = {
-    id: Date.now().toString(),
-    role: "user",
-    content: text,
-  };
-
-  messages.value.push(userMsg);
+  messages.value.push({ id: `user-${Date.now()}`, role: "user", content: text });
   if (!textToSend) input.value = "";
   isLoading.value = true;
   scrollToBottom();
 
   try {
-    const res = await $fetch<{
-      role: "assistant";
-      content: string;
-      metadata: any;
-    }>("/api/eve/chat", {
+    const response = await $fetch<AgentChatResponse>("/api/eve/chat", {
       method: "POST",
       body: {
-        messages: messages.value.map((m) => ({ role: m.role, content: m.content })),
+        agentId: props.agentId,
+        messages: messages.value.map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
       },
     });
 
     messages.value.push({
-      id: (Date.now() + 1).toString(),
+      id: `assistant-${Date.now()}`,
       role: "assistant",
-      content: res.content,
-      metadata: res.metadata,
+      content: response.content,
+      metadata: response.metadata,
     });
-  } catch (err: any) {
+  } catch {
     messages.value.push({
-      id: (Date.now() + 1).toString(),
+      id: `assistant-error-${Date.now()}`,
       role: "assistant",
-      content: "Sorry, an error occurred while communicating with the Eve Agent. Please try again.",
+      content:
+        "The agent runtime could not complete that run. Check the dev server log and try again.",
     });
   } finally {
     isLoading.value = false;
     scrollToBottom();
   }
 }
-
-onMounted(() => {
-  if (props.initialPrompt) {
-    sendMessage(props.initialPrompt);
-  }
-});
 </script>
 
 <template>
   <div
-    class="flex flex-col h-full bg-background border border-border rounded-2xl overflow-hidden shadow-2xl"
+    class="flex flex-col h-full min-h-[620px] bg-card border border-border rounded-2xl overflow-hidden shadow-2xl"
   >
-    <!-- Chat Header -->
-    <div class="px-5 py-4 bg-card border-b border-border flex items-center justify-between">
+    <div
+      class="px-5 py-4 bg-surface border-b border-border flex items-center justify-between gap-3"
+    >
       <div class="flex items-center gap-3">
-        <div
-          class="w-8 h-8 rounded-lg bg-brand/10 border border-blue/30 flex items-center justify-center text-blue"
-        >
-          <Bot class="w-4 h-4" />
-        </div>
+        <AgentDotAvatar
+          :seed="avatar.seed"
+          :hue="avatar.hue"
+          :mood="isLoading ? 'thinking' : 'idle'"
+          :size="38"
+          :label="agentName"
+        />
         <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-sm font-semibold text-foreground">Eve AI Agent</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-semibold text-foreground">{{ agentName }}</h2>
             <span
               class="px-2 py-0.5 text-[10px] font-mono bg-brand/10 text-blue border border-blue/30 rounded-full font-semibold"
             >
               FILESYSTEM FIRST
             </span>
           </div>
-          <p class="text-[11px] text-muted-foreground">Powered by Vercel Eve Framework & GPT-5.4-mini</p>
+          <p class="text-[11px] text-muted-foreground">
+            {{ agentRole }} · {{ agent?.model ?? "site-retrieval" }}
+          </p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>AGENT ACTIVE</span>
+      <div class="hidden sm:flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
+        <span
+          class="w-2 h-2 rounded-full"
+          :class="isLoading ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500'"
+        />
+        <span>{{ isLoading ? "RUNNING" : "LOCAL RUNTIME" }}</span>
       </div>
     </div>
 
-    <!-- Messages Container -->
     <div ref="chatContainer" class="flex-1 overflow-y-auto p-5 space-y-6">
-      <div v-for="msg in messages" :key="msg.id" class="flex flex-col gap-2">
-        <!-- User Message -->
-        <div v-if="msg.role === 'user'" class="flex justify-end">
+      <div
+        v-if="messages.length === 0"
+        class="h-full min-h-[320px] flex flex-col items-center justify-center text-center gap-4"
+      >
+        <AgentDotAvatar
+          :seed="avatar.seed"
+          :hue="avatar.hue"
+          :mood="isLoading ? 'thinking' : 'idle'"
+          :size="72"
+        />
+        <div>
+          <p class="text-sm font-semibold text-foreground">{{ agentName }} is ready.</p>
+          <p class="text-xs text-muted-foreground mt-1">Ask a question or pick a prompt below.</p>
+        </div>
+      </div>
+
+      <div v-for="message in messages" :key="message.id" class="flex flex-col gap-2">
+        <div v-if="message.role === 'user'" class="flex justify-end">
           <div
-            class="max-w-[85%] bg-accent text-foreground rounded-2xl px-4 py-3 text-sm leading-relaxed border border-border"
+            class="max-w-[85%] bg-accent text-foreground rounded-2xl px-4 py-3 text-sm leading-relaxed border border-border whitespace-pre-wrap"
           >
-            {{ msg.content }}
+            {{ message.content }}
           </div>
         </div>
 
-        <!-- Assistant Message -->
-        <div v-else class="flex gap-3 max-w-[92%]">
-          <div
-            class="w-7 h-7 rounded-lg bg-brand text-brand-foreground font-bold flex items-center justify-center shrink-0 mt-1 shadow-lg shadow-[#f5c542]/20"
-          >
-            <Sparkles class="w-3.5 h-3.5" />
-          </div>
+        <div v-else class="flex gap-3 max-w-[94%]">
+          <AgentDotAvatar
+            :seed="avatar.seed"
+            :hue="avatar.hue"
+            :mood="isLoading ? 'thinking' : 'idle'"
+            :size="28"
+            class="mt-1"
+          />
 
-          <div class="flex-1 space-y-3">
-            <!-- Active Skill Badge -->
+          <div class="flex-1 space-y-3 min-w-0">
             <div
-              v-if="msg.metadata?.activeSkill"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-md text-xs font-mono"
-            >
-              <FileText class="w-3.5 h-3.5" />
-              <span
-                >Skill Loaded: <strong>{{ msg.metadata.activeSkill }}</strong></span
-              >
-            </div>
+              class="bg-background border border-border rounded-2xl p-4 text-sm text-foreground leading-relaxed whitespace-pre-wrap"
+              v-html="formatMessage(message.content)"
+            />
 
-            <!-- Subagent Execution Logs -->
-            <div
-              v-if="msg.metadata?.subagentLogs?.length"
-              class="bg-purple-950/20 border border-purple-500/30 rounded-lg p-3 font-mono text-xs text-purple-300 space-y-1"
-            >
-              <div class="flex items-center gap-1.5 text-purple-400 font-bold mb-1">
-                <Cpu class="w-3.5 h-3.5" />
-                <span>Subagent Delegation ('researcher')</span>
-              </div>
-              <p
-                v-for="(log, idx) in msg.metadata.subagentLogs"
-                :key="idx"
-                class="text-[11px] opacity-85"
-              >
-                {{ log }}
-              </p>
-            </div>
-
-            <!-- Tool Calls Accordion -->
-            <div v-if="msg.metadata?.toolCalls?.length" class="space-y-2">
+            <div v-if="message.metadata?.handoffs.length" class="space-y-2">
               <div
-                v-for="(tc, idx) in msg.metadata.toolCalls"
-                :key="idx"
-                class="bg-muted/90 border border-border rounded-lg overflow-hidden text-xs"
+                v-for="handoff in message.metadata.handoffs"
+                :key="`${handoff.from.id}-${handoff.to.id}`"
+                class="flex flex-wrap items-center gap-2 border border-blue/25 bg-blue/5 rounded-xl px-3 py-2 text-[11px] text-muted-foreground"
               >
-                <button
-                  type="button"
-                  @click="toggleTool(msg.id + '-' + idx)"
-                  class="w-full px-3 py-2 flex items-center justify-between hover:bg-accent transition-colors font-mono text-foreground"
-                >
-                  <div class="flex items-center gap-2">
-                    <Terminal class="w-3.5 h-3.5 text-blue" />
-                    <span
-                      >Tool Called: <strong class="text-foreground">{{ tc.tool }}</strong></span
-                    >
-                  </div>
-                  <component
-                    :is="expandedTools[msg.id + '-' + idx] ? ChevronDown : ChevronRight"
-                    class="w-3.5 h-3.5 text-muted-foreground"
-                  />
-                </button>
-
-                <div
-                  v-if="expandedTools[msg.id + '-' + idx]"
-                  class="p-3 bg-foreground/60 border-t border-border font-mono space-y-2 text-[11px]"
-                >
-                  <div>
-                    <span class="text-muted-foreground">Inputs:</span>
-                    <pre class="text-amber-300 overflow-x-auto p-1.5 bg-background rounded mt-0.5">{{
-                      JSON.stringify(tc.args, null, 2)
-                    }}</pre>
-                  </div>
-                  <div>
-                    <span class="text-muted-foreground">Output:</span>
-                    <pre
-                      class="text-emerald-400 overflow-x-auto p-1.5 bg-background rounded mt-0.5"
-                      >{{ JSON.stringify(tc.result, null, 2) }}</pre
-                    >
-                  </div>
-                </div>
+                <AgentDotAvatar
+                  :seed="handoff.from.avatar.seed"
+                  :hue="handoff.from.avatar.hue"
+                  :size="20"
+                  :show-status="false"
+                />
+                <span class="font-mono text-foreground">{{ handoff.from.name }}</span>
+                <ArrowRight class="w-3 h-3 text-blue" />
+                <AgentDotAvatar
+                  :seed="handoff.to.avatar.seed"
+                  :hue="handoff.to.avatar.hue"
+                  :size="20"
+                  :show-status="false"
+                />
+                <span class="font-mono text-foreground">{{ handoff.to.name }}</span>
+                <span class="text-muted-foreground">· {{ handoff.reason }}</span>
               </div>
             </div>
 
-            <!-- Content text -->
-            <div
-              class="bg-card border border-border rounded-2xl p-4 text-sm text-foreground leading-relaxed whitespace-pre-wrap font-sans prose  max-w-none prose-a:text-blue"
+            <details
+              v-if="message.metadata?.steps.length"
+              class="border border-border rounded-xl bg-surface/60 overflow-hidden"
             >
-              {{ msg.content }}
+              <summary
+                class="cursor-pointer px-3 py-2 text-[11px] font-mono text-muted-foreground hover:text-foreground flex items-center gap-2"
+              >
+                <ChevronRight class="w-3.5 h-3.5" />
+                Run trace · {{ message.metadata.steps.length }} steps
+              </summary>
+              <ol class="px-3 pb-3 space-y-2">
+                <li
+                  v-for="step in message.metadata.steps"
+                  :key="`${message.id}-${step.index}`"
+                  class="text-[11px] font-mono border-l border-border pl-3 py-0.5"
+                >
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-muted-foreground">#{{ step.index }}</span>
+                    <span class="text-foreground">{{ step.action }}</span>
+                    <span
+                      v-if="step.toolName"
+                      class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                    >
+                      <Wrench class="w-3 h-3" />
+                      {{ step.toolName }}
+                    </span>
+                  </div>
+                  <p v-if="step.thought" class="text-muted-foreground mt-1">{{ step.thought }}</p>
+                </li>
+              </ol>
+            </details>
+
+            <div v-if="message.metadata?.suggestions.length" class="flex flex-wrap gap-1.5">
+              <button
+                v-for="suggestion in message.metadata.suggestions"
+                :key="suggestion"
+                type="button"
+                class="text-[11px] px-2.5 py-1 rounded-full bg-surface border border-border text-muted-foreground hover:text-foreground hover:border-blue/40 transition-colors"
+                @click="sendMessage(suggestion)"
+              >
+                {{ suggestion }}
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Loading state -->
-      <div
-        v-if="isLoading"
-        class="flex gap-3 max-w-[80%] items-center text-xs text-muted-foreground font-mono"
-      >
-        <div
-          class="w-7 h-7 rounded-lg bg-brand/20 border border-blue/30 flex items-center justify-center text-blue"
-        >
-          <Loader2 class="w-4 h-4 animate-spin" />
-        </div>
-        <span>Eve Agent is executing filesystem tools & synthesizing answer...</span>
+      <div v-if="isLoading" class="flex items-center gap-3 text-xs text-muted-foreground font-mono">
+        <AgentDotAvatar :seed="avatar.seed" :hue="avatar.hue" mood="thinking" :size="28" />
+        <span>Searching the site and composing the answer…</span>
       </div>
     </div>
 
-    <!-- Quick Prompts Bar -->
-    <div class="px-4 py-2 border-t border-border bg-foreground/40 flex flex-wrap gap-2">
+    <div
+      v-if="messages.length <= 1"
+      class="px-4 py-2 border-t border-border bg-surface/40 flex flex-wrap gap-2"
+    >
       <button
         v-for="prompt in quickPrompts"
         :key="prompt"
         type="button"
+        class="text-xs px-2.5 py-1 bg-accent border border-border hover:border-blue/40 rounded-full text-muted-foreground hover:text-foreground transition-all text-left"
         @click="sendMessage(prompt)"
-        class="text-xs px-2.5 py-1 bg-accent hover:bg-accent border border-border hover:border-blue/40 rounded-full text-foreground hover:text-foreground transition-all text-left"
       >
         {{ prompt }}
       </button>
     </div>
 
-    <!-- Input Form -->
     <form
+      class="p-4 bg-surface border-t border-border flex items-center gap-3"
       @submit.prevent="sendMessage()"
-      class="p-4 bg-card border-t border-border flex items-center gap-3"
     >
-      <input
-        v-model="input"
-        type="text"
-        placeholder="Ask the Eve Agent about framework docs, tools, skills, or tutorials..."
-        class="flex-1 bg-muted border border-border focus:border-blue rounded-xl px-4 py-2.5 text-sm text-foreground placeholder-zinc-500 focus:outline-none transition-colors"
-        :disabled="isLoading"
-      />
+      <div class="relative flex-1">
+        <Sparkles
+          class="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+        />
+        <input
+          v-model="input"
+          type="text"
+          :placeholder="`Ask ${agentName} about the site…`"
+          class="w-full bg-background border border-border focus:border-blue rounded-xl pl-9 pr-4 py-2.5 text-sm text-foreground placeholder-zinc-500 focus:outline-none transition-colors"
+          :disabled="isLoading"
+        />
+      </div>
       <button
         type="submit"
         :disabled="!input.trim() || isLoading"
-        class="w-10 h-10 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground flex items-center justify-center font-bold transition-all shrink-0 shadow-lg shadow-[#f5c542]/20"
+        class="w-10 h-10 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground flex items-center justify-center transition-all shrink-0"
+        aria-label="Send message"
       >
         <Send class="w-4 h-4" />
       </button>
     </form>
+
+    <div
+      class="px-4 pb-3 bg-surface flex items-center justify-between text-[10px] font-mono text-muted-foreground"
+    >
+      <span class="flex items-center gap-1.5">
+        <CornerDownRight class="w-3 h-3" />
+        deterministic retrieval · no model key required
+      </span>
+      <span>{{ agentId }}</span>
+    </div>
   </div>
 </template>

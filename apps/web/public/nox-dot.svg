@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nox dot avatar">
+  <defs>
+    <style>
+      .bg { fill: #1f1b0d; stroke: #6b5a1f; stroke-width: 2; }
+      .dot { fill: #f5c542; }
+      .texture { fill: #f5c542; opacity: 0.14; }
+      .eyes { transform-box: view-box; transform-origin: 32px 22px; animation: blink 6.4s cubic-bezier(0.77,0,0.175,1) infinite; }
+      @keyframes blink { 0%,90%,100% { transform: scaleY(1); } 93% { transform: scaleY(0.12); } }
+      @media (prefers-reduced-motion: reduce) { .eyes { animation: none; } }
+    </style>
+  </defs>
+  <rect class="bg" x="2" y="2" width="60" height="60" rx="18" />
+  <g class="texture">
+    <circle cx="12" cy="12" r="1.2" /><circle cx="22" cy="12" r="1.2" /><circle cx="32" cy="12" r="1.2" /><circle cx="42" cy="12" r="1.2" /><circle cx="52" cy="12" r="1.2" />
+    <circle cx="12" cy="22" r="1.2" /><circle cx="22" cy="22" r="1.2" /><circle cx="32" cy="22" r="1.2" /><circle cx="42" cy="22" r="1.2" /><circle cx="52" cy="22" r="1.2" />
+    <circle cx="12" cy="32" r="1.2" /><circle cx="22" cy="32" r="1.2" /><circle cx="32" cy="32" r="1.2" /><circle cx="42" cy="32" r="1.2" /><circle cx="52" cy="32" r="1.2" />
+    <circle cx="12" cy="42" r="1.2" /><circle cx="22" cy="42" r="1.2" /><circle cx="32" cy="42" r="1.2" /><circle cx="42" cy="42" r="1.2" /><circle cx="52" cy="42" r="1.2" />
+    <circle cx="12" cy="52" r="1.2" /><circle cx="22" cy="52" r="1.2" /><circle cx="32" cy="52" r="1.2" /><circle cx="42" cy="52" r="1.2" /><circle cx="52" cy="52" r="1.2" />
+  </g>
+  <g class="eyes">
+    <ellipse class="dot" cx="22" cy="22" rx="4.4" ry="5" />
+    <ellipse class="dot" cx="42" cy="22" rx="4.4" ry="5" />
+  </g>
+  <circle class="dot" cx="22" cy="42" r="2.1" />
+  <circle class="dot" cx="32" cy="45" r="2.1" />
+  <circle class="dot" cx="42" cy="42" r="2.1" />
+  <circle class="dot" cx="12" cy="42" r="1.5" opacity="0.55" />
+  <circle class="dot" cx="52" cy="42" r="1.5" opacity="0.55" />
+</svg>

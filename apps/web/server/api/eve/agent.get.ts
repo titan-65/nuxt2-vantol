@@ -1,99 +1,40 @@
-import { defineEventHandler } from "h3";
-import fs from "node:fs";
-import path from "node:path";
+import { createError, defineEventHandler, getQuery } from "h3";
+import type { AgentDetailResponse } from "#shared/types/agent";
+import { getAgent, getDefaultAgent } from "../../utils/agent-registry";
 
-export default defineEventHandler(async (event) => {
-  const rootDir = process.cwd();
-  const agentDir = path.join(rootDir, "agent");
+export default defineEventHandler(async (event): Promise<AgentDetailResponse> => {
+  const query = getQuery(event);
+  const requested = typeof query.agent === "string" ? query.agent : undefined;
+  const agent = (await getAgent(requested)) ?? (requested ? undefined : await getDefaultAgent());
 
-  function getFileContent(filePath: string): string {
-    try {
-      if (fs.existsSync(filePath)) {
-        return fs.readFileSync(filePath, "utf-8");
-      }
-    } catch (e) {
-      // fallback
-    }
-    return "";
+  if (!agent) {
+    throw createError({
+      statusCode: 404,
+      statusMessage: `Agent "${requested}" is not registered.`,
+    });
   }
 
-  const instructions = getFileContent(path.join(agentDir, "instructions.md"));
-  const config = getFileContent(path.join(agentDir, "agent.ts"));
-
-  const tools = [
-    {
-      name: "search_content",
-      path: "agent/tools/search_content.ts",
-      code: getFileContent(path.join(agentDir, "tools/search_content.ts")),
-    },
-    {
-      name: "get_tutorial_step",
-      path: "agent/tools/get_tutorial_step.ts",
-      code: getFileContent(path.join(agentDir, "tools/get_tutorial_step.ts")),
-    },
-    {
-      name: "site_navigator",
-      path: "agent/tools/site_navigator.ts",
-      code: getFileContent(path.join(agentDir, "tools/site_navigator.ts")),
-    },
-    {
-      name: "run_code_sandbox",
-      path: "agent/tools/run_code_sandbox.ts",
-      code: getFileContent(path.join(agentDir, "tools/run_code_sandbox.ts")),
-    },
-  ];
-
-  const skills = [
-    {
-      name: "eve_framework_guide",
-      path: "agent/skills/eve_framework_guide.md",
-      content: getFileContent(path.join(agentDir, "skills/eve_framework_guide.md")),
-    },
-    {
-      name: "tutorial_companion",
-      path: "agent/skills/tutorial_companion.md",
-      content: getFileContent(path.join(agentDir, "skills/tutorial_companion.md")),
-    },
-  ];
-
-  const connections = [
-    {
-      name: "github",
-      path: "agent/connections/github.ts",
-      code: getFileContent(path.join(agentDir, "connections/github.ts")),
-    },
-  ];
-
-  const subagents = [
-    {
-      name: "researcher",
-      path: "agent/subagents/researcher/agent.ts",
-      code: getFileContent(path.join(agentDir, "subagents/researcher/agent.ts")),
-      instructions: getFileContent(path.join(agentDir, "subagents/researcher/instructions.md")),
-    },
-  ];
-
-  const schedules = [
-    {
-      name: "daily_digest",
-      path: "agent/schedules/daily_digest.ts",
-      code: getFileContent(path.join(agentDir, "schedules/daily_digest.ts")),
-    },
-  ];
-
   return {
-    name: "Eve Site Assistant",
-    status: "active",
-    framework: "Vercel Eve v1.0",
-    model: "openai/gpt-5.4-mini",
+    agent,
     filesystem: {
-      instructions,
-      config,
-      tools,
-      skills,
-      connections,
-      subagents,
-      schedules,
+      instructions: agent.instructions,
+      config: JSON.stringify(
+        {
+          id: agent.id,
+          name: agent.name,
+          role: agent.role,
+          model: agent.model,
+          runtime: agent.runtime,
+          tools: agent.tools,
+          skills: agent.skills,
+          handoffs: agent.handoffs,
+        },
+        null,
+        2,
+      ),
+      tools: agent.toolCatalog,
+      skills: agent.skillCatalog,
+      handoffs: agent.handoffTargets,
     },
   };
 });
